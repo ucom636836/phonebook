@@ -103,7 +103,7 @@ dialog h3{margin:0 0 8px;font-size:17px}
   </div>
   <div class="tools">
     <button id="btnEdit" type="button">✎ 編輯</button>
-    <span id="ebar" hidden><button id="btnSave" type="button" class="pri">儲存</button><button id="btnCancel" type="button">取消</button><button id="btnAdd" type="button">＋新增一筆</button><label class="edate">製表日期 <input id="edate" size="9" placeholder="115.11.17" autocomplete="off"></label></span>
+    <span id="ebar" hidden><button id="btnSave" type="button" class="pri">儲存</button><button id="btnCancel" type="button">取消</button><button id="btnAdd" type="button">＋新增一筆</button><label class="edate">製表日期 <input id="edate" size="9" placeholder="115.11.17" autocomplete="off"></label><button id="btnToday" type="button">今天</button></span>
     <button id="btnSet" type="button" aria-label="設定權杖" title="GitHub 權杖設定">⚙</button>
   </div>
   <div class="msg" id="msg" role="status" hidden></div>
@@ -361,7 +361,14 @@ async function gh(t, method, body){
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(res.status + " " + (j.message || ""));
+  if (!res.ok){
+    const hint = res.status === 401 ? "權杖無效或已過期，請重新建立後按 ⚙ 貼上"
+      : res.status === 403 ? (method === "GET" ? "權杖沒有讀取此 repo 的權限" : "權杖沒有寫入權限")
+        + "：請確認權杖是用此 repo 擁有者帳號建立、「Repository access」有選到此 repo、「Contents」設為 Read and write"
+      : res.status === 404 ? "找不到檔案或權杖看不到此 repo（請確認 Repository access 有選到此 repo）"
+      : res.status === 409 || res.status === 422 ? "遠端檔案剛被更新，請重新整理後再試" : "";
+    throw new Error(res.status + " " + (j.message || "") + (hint ? "\n→ " + hint : ""));
+  }
   return j;
 }
 
@@ -438,6 +445,7 @@ function bind(){
   $("btnEdit").addEventListener("click", enterEdit);
   $("btnCancel").addEventListener("click", () => { if (!dirty() || confirm("放棄尚未儲存的修改？")) { say(""); leaveEdit(); } });
   $("btnSave").addEventListener("click", save);
+  $("btnToday").addEventListener("click", () => { $("edate").value = rocToday(); });
   $("btnAdd").addEventListener("click", () => {
     $("q").value = "";
     const u = unitFilter; let at = 0;
